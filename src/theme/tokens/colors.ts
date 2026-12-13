@@ -165,12 +165,12 @@ export const lightColors: TokenColors = {
 // differs visibly from the current dark Theme value, the current value
 // wins to avoid visual regression (tracked as a designer follow-up).
 const DARK_PRIMARY = '#DADDE6';
-const DARK_SECONDARY = '#95ABE6';
+const DARK_SECONDARY = '#B7B5FF'; // IRIS: morado azulado
 const DARK_TERTIARY = '#80E6E4';
 const DARK_ERROR = '#FF653F';
-const DARK_BACKGROUND = '#000000';
+const DARK_BACKGROUND = '#121317'; // IRIS: grafito
 const DARK_ON_BACKGROUND = '#ffffff';
-const DARK_SURFACE = '#0E0E0E';
+const DARK_SURFACE = '#1A1C22'; // IRIS: grafito claro
 const DARK_ON_SURFACE = '#E2E2E2';
 const DARK_INVERSE_ON_SURFACE = '#333333';
 
