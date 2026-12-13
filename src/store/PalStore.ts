@@ -29,6 +29,7 @@ import {resolveHFModelForDownload} from '../utils/hfResolve';
 import {palsHubService} from '../services';
 import {registerDefaultTalents} from '../services/talents';
 import {LOOKIE_DEFAULT_MODEL} from './builtinPalModels';
+import {IRIS_DESCRIPTION, IRIS_SYSTEM_PROMPT} from '../utils/iris-prompt';
 import {chatTemplates} from '../utils/chat';
 import {defaultCompletionParams} from '../utils/completionSettingsVersions';
 import {parsePalsHubTemplate} from '../utils/palshub-template-parser';
@@ -52,6 +53,7 @@ import {downloadPalThumbnail, deletePalThumbnail} from '../utils/imageUtils';
 // (check key, find existing, create, set key) instead of a third copy.
 const LOOKIE_SEEDED_KEY = 'PalStore.builtin.Lookie.seeded';
 const PIP_SEEDED_KEY = 'PalStore.builtin.Pip.seeded';
+const IRIS_SEEDED_KEY = 'PalStore.builtin.Iris.seeded';
 
 interface CreatorUpdateContext {
   fresh: Pal;
@@ -161,6 +163,9 @@ class PalStore {
 
       // Initialize Pip pal (idempotent — see initializePipPal).
       await this.initializePipPal();
+
+      // Initialize IRIS pal (idempotent — see initializeIrisPal).
+      await this.initializeIrisPal();
 
       // Register talent engines (idempotent)
       registerDefaultTalents();
@@ -904,6 +909,48 @@ class PalStore {
       await AsyncStorage.setItem(PIP_SEEDED_KEY, 'true');
     } catch (error) {
       console.error('Error initializing Pip pal:', error);
+    }
+  }
+
+  /**
+   * Seed the default "IRIS" pal once (IRIS Móvil). Same seed-once semantics as
+   * Pip: deletions and edits made after the first launch are preserved.
+   * No defaultModel is bound; the user picks a vision-capable model
+   * (e.g. Gemma 3 4B IT with its mmproj) in the app.
+   */
+  private async initializeIrisPal(): Promise<void> {
+    try {
+      if ((await AsyncStorage.getItem(IRIS_SEEDED_KEY)) === 'true') {
+        return;
+      }
+
+      const existing = this.pals.find(
+        p => p.name === 'IRIS' && p.source === 'local',
+      );
+      if (existing) {
+        await AsyncStorage.setItem(IRIS_SEEDED_KEY, 'true');
+        return;
+      }
+
+      const palData: Omit<Pal, 'id' | 'created_at' | 'updated_at'> = {
+        type: 'local',
+        name: 'IRIS',
+        description: IRIS_DESCRIPTION,
+        systemPrompt: IRIS_SYSTEM_PROMPT,
+        isSystemPromptChanged: false,
+        useAIPrompt: false,
+        defaultModel: undefined,
+        parameters: {},
+        parameterSchema: [],
+        capabilities: {},
+        color: ['#1E1B2E', '#B7B5FF'],
+        source: 'local',
+      };
+
+      await this.addPal(palData);
+      await AsyncStorage.setItem(IRIS_SEEDED_KEY, 'true');
+    } catch (error) {
+      console.error('Error initializing IRIS pal:', error);
     }
   }
 }

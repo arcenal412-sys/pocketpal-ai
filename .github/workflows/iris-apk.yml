@@ -1,0 +1,70 @@
+name: IRIS APK
+
+# Compila IRIS Móvil (arm64) sin secretos ni tiendas.
+# Uso: pestaña Actions > "IRIS APK" > Run workflow. Al terminar (30-60 min la
+# primera vez) descarga el artefacto "iris-apk" y copia el .apk al teléfono.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      PLUS_STORE_GATE: 'false'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Liberar espacio
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc
+          df -h /
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.21.0'
+          cache: yarn
+
+      - name: Instalar dependencias
+        run: yarn install --frozen-lockfile
+
+      - name: Restaurar assets nativos de enriched-markdown
+        run: INIT_CWD="$GITHUB_WORKSPACE" node node_modules/react-native-enriched-markdown/postinstall.mjs
+
+      - name: Configuración mínima (.env y google-services.json de relleno)
+        run: |
+          cp .env.example .env
+          cat > android/app/google-services.json << 'EOL'
+          {
+            "project_info": {"project_number": "1", "project_id": "iris-local", "storage_bucket": "iris-local.appspot.com"},
+            "client": [
+              {"client_info": {"mobilesdk_app_id": "1:1:android:1", "android_client_info": {"package_name": "com.pocketpalai"}},
+               "api_key": [{"current_key": "placeholder"}], "services": {}},
+              {"client_info": {"mobilesdk_app_id": "1:1:android:2", "android_client_info": {"package_name": "com.pocketpalai.e2e"}},
+               "api_key": [{"current_key": "placeholder"}], "services": {}}
+            ],
+            "configuration_version": "1"
+          }
+          EOL
+
+      - name: Compilar APK (solo arm64)
+        working-directory: android
+        run: ./gradlew assembleProdRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
+
+      - name: Subir APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: iris-apk
+          path: android/app/build/outputs/apk/prod/release/*.apk
+          if-no-files-found: error
